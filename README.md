@@ -2,7 +2,7 @@
 
 **한 줄 소개:** 호주에 머무는 관광객과 워홀러가 그 달에만 즐길 수 있는 시즌 활동을 놓치지 않도록, 월별 퀘스트와 현지인 동행을 연결하고 인증 사진으로 나만의 호주 지도 퍼즐을 채워가는 앱입니다.
 
-- 레포: [Ozzzle/client](https://github.com/Ozzzle/client) (앱) · [Ozzzle/backend](https://github.com/Ozzzle/backend) (서버)
+- 레포: [Ozzzle/client](https://github.com/Ozzzle/client) (앱) · [Ozzzle/server](https://github.com/Ozzzle/server) (서버)
 
 ## 데모 (예정)
 - 영어 시연 영상: (예정)
@@ -19,8 +19,10 @@
 | 구분 | 사용 기술 |
 |---|---|
 | 앱 | React Native (Expo, TypeScript) |
-| 서버 | Node.js + Express (TypeScript) |
-| DB | 미정 (PostgreSQL 검토 중) |
+| 서버 | NestJS (TypeScript) |
+| DB | PostgreSQL |
+| 인증 | Firebase Authentication (구글 로그인) |
+| 배포 | Docker Compose · AWS EC2 · GitHub Actions |
 
 ## 팀
 | 이름 | 역할 |
