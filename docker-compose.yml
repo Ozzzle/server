@@ -5,6 +5,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/firebase.json
+    volumes:
+      - ${FIREBASE_KEY_PATH:-/dev/null}:/secrets/firebase.json:ro
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
