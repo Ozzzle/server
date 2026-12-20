@@ -4,3 +4,4 @@ dist/
 *.pem
 *.tsbuildinfo
 *firebase-adminsdk*.json
+backend/src/generated/

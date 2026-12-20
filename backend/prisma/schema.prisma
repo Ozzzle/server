@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── enum ─────────
+enum UserType {
+  TOURIST
+  LOCAL
+}
+
+enum StayType {
+  SHORT // 7일 이하
+  LONG  // 8일 이상
+}
+
+enum QuestStatus {
+  JOINED
+  COMPLETED
+}
+
+enum VerifyStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MatchStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELED
+}
+
+// ───────── 유저 ─────────
+model User {
+  id          Int       @id @default(autoincrement())
+  firebaseUid String    @unique
+  email       String?
+  type        UserType?
+  stayType    StayType? // 관광객만
+  name        String?
+  age         Int?
+  photoUrl    String?
+  bio         String?
+  regionId    Int?
+  region      Region?   @relation(fields: [regionId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  quests      UserQuest[]
+  localPicks  LocalPick[]
+  savedQuests SavedQuest[]
+  savedPicks  SavedPick[]
+  sent        MatchRequest[] @relation("sent")
+  received    MatchRequest[] @relation("received")
+  messages    Message[]
+}
+
+// ───────── 지역 (주 → 도시) ─────────
+model Region {
+  id       Int      @id @default(autoincrement())
+  name     String
+  parentId Int?     // null = 주, 값 있음 = 도시
+  parent   Region?  @relation("tree", fields: [parentId], references: [id])
+  children Region[] @relation("tree")
+
+  users  User[]
+  quests Quest[]
+  picks  LocalPick[]
+}
+
+// ───────── 퀘스트 · 인증 ─────────
+model Quest {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  regionId    Int
+  region      Region   @relation(fields: [regionId], references: [id])
+  place       String
+  lat         Float
+  lng         Float
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  isMini      Boolean  @default(false)
+  durationMin Int?
+  reward      String? // 배지 이름 등
+
+  participants UserQuest[]
+  savedBy      SavedQuest[]
+}
+
+model UserQuest {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id])
+  questId     Int
+  quest       Quest       @relation(fields: [questId], references: [id])
+  status      QuestStatus @default(JOINED)
+  joinedAt    DateTime    @default(now())
+  completedAt DateTime? // 값이 있으면 퍼즐 조각 1개
+
+  verifications Verification[]
+
+  @@unique([userId, questId])
+}
+
+model Verification {
+  id          Int          @id @default(autoincrement())
+  userQuestId Int
+  userQuest   UserQuest    @relation(fields: [userQuestId], references: [id])
+  photoUrl    String
+  lat         Float
+  lng         Float
+  status      VerifyStatus @default(PENDING)
+  failReason  String?
+  createdAt   DateTime     @default(now())
+}
+
+// ───────── 로컬픽 ─────────
+model LocalPick {
+  id        Int      @id @default(autoincrement())
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id])
+  title     String
+  content   String
+  regionId  Int
+  region    Region   @relation(fields: [regionId], references: [id])
+  place     String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  photos  PickPhoto[]
+  savedBy SavedPick[]
+  matches MatchRequest[]
+}
+
+model PickPhoto {
+  id     Int       @id @default(autoincrement())
+  pickId Int
+  pick   LocalPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
+  url    String
+}
+
+// ───────── 저장 ─────────
+model SavedQuest {
+  userId  Int
+  user    User  @relation(fields: [userId], references: [id])
+  questId Int
+  quest   Quest @relation(fields: [questId], references: [id])
+
+  @@id([userId, questId])
+}
+
+model SavedPick {
+  userId Int
+  user   User      @relation(fields: [userId], references: [id])
+  pickId Int
+  pick   LocalPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pickId])
+}
+
+// ───────── 동행 · 채팅 ─────────
+model MatchRequest {
+  id          Int         @id @default(autoincrement())
+  requesterId Int
+  requester   User        @relation("sent", fields: [requesterId], references: [id])
+  receiverId  Int
+  receiver    User        @relation("received", fields: [receiverId], references: [id])
+  pickId      Int?
+  pick        LocalPick?  @relation(fields: [pickId], references: [id], onDelete: SetNull)
+  wishDate    DateTime?
+  message     String?
+  status      MatchStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  completedAt DateTime? // 함께 활동 완료 → 현지인 보상
+
+  messages Message[]
+}
+
+model Message {
+  id        Int          @id @default(autoincrement())
+  matchId   Int // 수락된 신청 = 채팅방
+  match     MatchRequest @relation(fields: [matchId], references: [id])
+  senderId  Int
+  sender    User         @relation(fields: [senderId], references: [id])
+  content   String
+  readAt    DateTime?
+  createdAt DateTime     @default(now())
+}
