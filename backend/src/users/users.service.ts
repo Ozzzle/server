@@ -37,7 +37,9 @@ export class UsersService {
 
   // 회원탈퇴: 이 유저가 남긴 데이터를 순서대로 지우고, Firebase 계정도 삭제한다
   async deleteAccount(uid: string) {
-    const user = await this.prisma.user.findUnique({ where: { firebaseUid: uid } });
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: uid },
+    });
     if (user) {
       const id = user.id;
       const mine = { OR: [{ requesterId: id }, { receiverId: id }] };
@@ -46,9 +48,14 @@ export class UsersService {
           where: { OR: [{ senderId: id }, { match: mine }] },
         }),
         this.prisma.matchRequest.deleteMany({ where: mine }),
-        this.prisma.verification.deleteMany({ where: { userQuest: { userId: id } } }),
+        this.prisma.verification.deleteMany({
+          where: { userQuest: { userId: id } },
+        }),
         this.prisma.userQuest.deleteMany({ where: { userId: id } }),
-        this.prisma.quest.updateMany({ where: { authorId: id }, data: { authorId: null } }),
+        this.prisma.quest.updateMany({
+          where: { authorId: id },
+          data: { authorId: null },
+        }),
         this.prisma.user.delete({ where: { id } }),
       ]);
     }
@@ -69,7 +76,11 @@ export class UsersService {
     if (body.stayType !== undefined && body.type === undefined) {
       data.stayType = body.stayType;
     }
-    if (data.stayType && data.stayType !== 'SHORT' && data.stayType !== 'LONG') {
+    if (
+      data.stayType &&
+      data.stayType !== 'SHORT' &&
+      data.stayType !== 'LONG'
+    ) {
       throw new BadRequestException('stayType은 SHORT 또는 LONG');
     }
     if (body.name !== undefined) {
