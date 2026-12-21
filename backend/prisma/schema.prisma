@@ -18,15 +18,16 @@ enum StayType {
   LONG  // 8일 이상
 }
 
+// 퀘스트 작성자 유형 (카드 배지용). 시드·관리자는 SEASON
+enum AuthorType {
+  SEASON
+  LOCAL
+  TOURIST
+}
+
 enum QuestStatus {
   JOINED
   COMPLETED
-}
-
-enum VerifyStatus {
-  PENDING
-  APPROVED
-  REJECTED
 }
 
 enum MatchStatus {
@@ -53,9 +54,7 @@ model User {
   updatedAt   DateTime  @updatedAt
 
   quests      UserQuest[]
-  localPicks  LocalPick[]
-  savedQuests SavedQuest[]
-  savedPicks  SavedPick[]
+  authored    Quest[]
   sent        MatchRequest[] @relation("sent")
   received    MatchRequest[] @relation("received")
   messages    Message[]
@@ -71,27 +70,39 @@ model Region {
 
   users  User[]
   quests Quest[]
-  picks  LocalPick[]
 }
 
-// ───────── 퀘스트 · 인증 ─────────
+// ───────── 퀘스트 · 인증 (시즌 + 로컬픽 통합) ─────────
 model Quest {
-  id          Int      @id @default(autoincrement())
-  title       String
-  description String
-  regionId    Int
-  region      Region   @relation(fields: [regionId], references: [id])
-  place       String
-  lat         Float
-  lng         Float
-  startDate   DateTime @db.Date
-  endDate     DateTime @db.Date
-  isMini      Boolean  @default(false)
-  durationMin Int?
-  reward      String? // 배지 이름 등
+  id            Int        @id @default(autoincrement())
+  authorId      Int? // 시드·시즌 퀘스트는 null
+  author        User?      @relation(fields: [authorId], references: [id])
+  authorType    AuthorType @default(SEASON)
+  title         String
+  description   String
+  regionId      Int
+  region        Region     @relation(fields: [regionId], references: [id])
+  place         String
+  lat           Float
+  lng           Float
+  startDate     DateTime   @db.Date
+  endDate       DateTime   @db.Date
+  capacity      Int? // 모집 인원. SEASON은 null
+  likeCount     Int        @default(0)
+  coverPhotoUrl String?
+  category      String? // 활동 종류
+  difficulty    Int?
+  isMini        Boolean    @default(false)
+  durationMin   Int?
+  reward        String? // 배지 이름 등
+  createdAt     DateTime   @default(now())
 
   participants UserQuest[]
-  savedBy      SavedQuest[]
+  matches      MatchRequest[]
+
+  // 기본 정렬: 좋아요 내림차순 → 마감일 오름차순
+  @@index([likeCount(sort: Desc), endDate])
+  @@index([regionId])
 }
 
 model UserQuest {
@@ -104,67 +115,25 @@ model UserQuest {
   joinedAt    DateTime    @default(now())
   completedAt DateTime? // 값이 있으면 퍼즐 조각 1개
 
-  verifications Verification[]
+  verification Verification?
 
   @@unique([userId, questId])
 }
 
+// 인증 후 수정·삭제 불가 → update/delete API를 만들지 않음
 model Verification {
-  id          Int          @id @default(autoincrement())
-  userQuestId Int
-  userQuest   UserQuest    @relation(fields: [userQuestId], references: [id])
+  id          Int       @id @default(autoincrement())
+  userQuestId Int       @unique
+  userQuest   UserQuest @relation(fields: [userQuestId], references: [id])
   photoUrl    String
-  lat         Float
+  takenAt     DateTime? // 촬영일
+  lat         Float // 인증 위치. 지정 장소 반경 500m 이내 검사
   lng         Float
-  status      VerifyStatus @default(PENDING)
-  failReason  String?
-  createdAt   DateTime     @default(now())
-}
-
-// ───────── 로컬픽 ─────────
-model LocalPick {
-  id        Int      @id @default(autoincrement())
-  authorId  Int
-  author    User     @relation(fields: [authorId], references: [id])
-  title     String
-  content   String
-  regionId  Int
-  region    Region   @relation(fields: [regionId], references: [id])
-  place     String
-  startDate DateTime @db.Date
-  endDate   DateTime @db.Date
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  photos  PickPhoto[]
-  savedBy SavedPick[]
-  matches MatchRequest[]
-}
-
-model PickPhoto {
-  id     Int       @id @default(autoincrement())
-  pickId Int
-  pick   LocalPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
-  url    String
-}
-
-// ───────── 저장 ─────────
-model SavedQuest {
-  userId  Int
-  user    User  @relation(fields: [userId], references: [id])
-  questId Int
-  quest   Quest @relation(fields: [questId], references: [id])
-
-  @@id([userId, questId])
-}
-
-model SavedPick {
-  userId Int
-  user   User      @relation(fields: [userId], references: [id])
-  pickId Int
-  pick   LocalPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
-
-  @@id([userId, pickId])
+  note        String?   @db.VarChar(100) // 한 줄 기록
+  cropX       Float     @default(0) // 퍼즐 프레임 안 사진 위치·확대 값
+  cropY       Float     @default(0)
+  cropScale   Float     @default(1)
+  createdAt   DateTime  @default(now())
 }
 
 // ───────── 동행 · 채팅 ─────────
@@ -174,8 +143,8 @@ model MatchRequest {
   requester   User        @relation("sent", fields: [requesterId], references: [id])
   receiverId  Int
   receiver    User        @relation("received", fields: [receiverId], references: [id])
-  pickId      Int?
-  pick        LocalPick?  @relation(fields: [pickId], references: [id], onDelete: SetNull)
+  questId     Int?
+  quest       Quest?      @relation(fields: [questId], references: [id], onDelete: SetNull)
   wishDate    DateTime?
   message     String?
   status      MatchStatus @default(PENDING)
