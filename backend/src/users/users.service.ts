@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -30,6 +34,23 @@ export class UsersService {
     });
   }
 
+  // 다른 사용자에게 보여줄 정보만
+  async publicProfile(id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        age: true,
+        bio: true,
+        photoUrl: true,
+        type: true,
+      },
+    });
+    if (!user) throw new NotFoundException('사용자를 찾을 수 없어요');
+    return user;
+  }
+
   async updateProfile(uid: string, body: ProfileInput) {
     const data = this.validate(body);
     return this.prisma.user.update({ where: { firebaseUid: uid }, data });
@@ -44,9 +65,13 @@ export class UsersService {
       const id = user.id;
       const mine = { OR: [{ requesterId: id }, { receiverId: id }] };
       await this.prisma.$transaction([
-        this.prisma.message.deleteMany({
-          where: { OR: [{ senderId: id }, { match: mine }] },
+        this.prisma.message.deleteMany({ where: { senderId: id } }),
+        this.prisma.chatRead.deleteMany({ where: { userId: id } }),
+        this.prisma.quest.updateMany({
+          where: { likes: { some: { userId: id } } },
+          data: { likeCount: { decrement: 1 } },
         }),
+        this.prisma.questLike.deleteMany({ where: { userId: id } }),
         this.prisma.matchRequest.deleteMany({ where: mine }),
         this.prisma.verification.deleteMany({
           where: { userQuest: { userId: id } },
