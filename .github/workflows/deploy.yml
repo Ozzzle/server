@@ -22,6 +22,6 @@ jobs:
             git reset --hard origin/main
             docker compose up -d --build --remove-orphans
             docker image prune -f
-            docker builder prune -f --filter "until=72h"
+            docker builder prune -af
             sleep 15
             curl -fsS http://127.0.0.1:3000/health
