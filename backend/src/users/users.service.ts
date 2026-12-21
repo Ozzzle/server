@@ -48,9 +48,7 @@ export class UsersService {
         this.prisma.matchRequest.deleteMany({ where: mine }),
         this.prisma.verification.deleteMany({ where: { userQuest: { userId: id } } }),
         this.prisma.userQuest.deleteMany({ where: { userId: id } }),
-        this.prisma.savedQuest.deleteMany({ where: { userId: id } }),
-        this.prisma.savedPick.deleteMany({ where: { userId: id } }),
-        this.prisma.localPick.deleteMany({ where: { authorId: id } }),
+        this.prisma.quest.updateMany({ where: { authorId: id }, data: { authorId: null } }),
         this.prisma.user.delete({ where: { id } }),
       ]);
     }
