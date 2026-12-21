@@ -5,6 +5,13 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // 웹 클라이언트에서 오는 요청 허용
+  app.enableCors({
+    origin: ['http://localhost:8081', 'https://ozzzle.github.io'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
+
   // Swagger(/docs): 개발 환경에서만 켠다. 운영에서 시연용으로 켜려면 SWAGGER_ENABLED=true
   if (
     process.env.NODE_ENV !== 'production' ||
