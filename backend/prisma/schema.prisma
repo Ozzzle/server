@@ -55,6 +55,8 @@ model User {
 
   quests      UserQuest[]
   authored    Quest[]
+  likes       QuestLike[]
+  chatReads   ChatRead[]
   sent        MatchRequest[] @relation("sent")
   received    MatchRequest[] @relation("received")
   messages    Message[]
@@ -90,6 +92,12 @@ model Quest {
   capacity      Int? // 모집 인원. SEASON은 null
   likeCount     Int        @default(0)
   coverPhotoUrl String?
+  slug          String?    @unique // 시드 퀘스트 식별자 (앱의 퀘스트 id와 같음)
+  proofGuide    String? // 인증 방법 안내
+  officialUrl   String?
+  tags          String[]   @default([])
+  photoUrls     String[]   @default([])
+  radiusM       Int        @default(500) // 인증 허용 반경(m)
   category      String? // 활동 종류
   difficulty    Int?
   isMini        Boolean    @default(false)
@@ -99,6 +107,9 @@ model Quest {
 
   participants UserQuest[]
   matches      MatchRequest[]
+  likes        QuestLike[]
+  messages     Message[]
+  chatReads    ChatRead[]
 
   // 기본 정렬: 좋아요 내림차순 → 마감일 오름차순
   @@index([likeCount(sort: Desc), endDate])
@@ -141,8 +152,8 @@ model MatchRequest {
   id          Int         @id @default(autoincrement())
   requesterId Int
   requester   User        @relation("sent", fields: [requesterId], references: [id])
-  receiverId  Int
-  receiver    User        @relation("received", fields: [receiverId], references: [id])
+  receiverId  Int? // 작성자가 없는 시드 퀘스트는 null (자동 수락)
+  receiver    User?       @relation("received", fields: [receiverId], references: [id])
   questId     Int?
   quest       Quest?      @relation(fields: [questId], references: [id], onDelete: SetNull)
   wishDate    DateTime?
@@ -151,16 +162,37 @@ model MatchRequest {
   createdAt   DateTime    @default(now())
   completedAt DateTime? // 함께 활동 완료 → 현지인 보상
 
-  messages Message[]
 }
 
+// 채팅방 = 퀘스트 1개 (작성자 + 수락된 신청자)
 model Message {
-  id        Int          @id @default(autoincrement())
-  matchId   Int // 수락된 신청 = 채팅방
-  match     MatchRequest @relation(fields: [matchId], references: [id])
+  id        Int      @id @default(autoincrement())
+  questId   Int
+  quest     Quest    @relation(fields: [questId], references: [id])
   senderId  Int
-  sender    User         @relation(fields: [senderId], references: [id])
-  content   String
-  readAt    DateTime?
-  createdAt DateTime     @default(now())
+  sender    User     @relation(fields: [senderId], references: [id])
+  content   String   @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  @@index([questId, id])
+}
+
+model ChatRead {
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  questId    Int
+  quest      Quest    @relation(fields: [questId], references: [id])
+  lastReadId Int      @default(0)
+
+  @@id([userId, questId])
+}
+
+model QuestLike {
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  questId   Int
+  quest     Quest    @relation(fields: [questId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@id([userId, questId])
 }
